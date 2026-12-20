@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CadenceLock (Lite) — Keystroke Rhythm Authenticator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CL</div>
+        <div>
+          <h1>CadenceLock <span class="badge">Lite</span></h1>
+          <p class="subtitle">Biometric Keystroke Rhythm Authenticator &bull; Pure Vanilla JS</p>
+        </div>
+      </div>
+
+      <div class="header-status">
+        <span id="profileStatusBadge" class="status-pill status-empty" role="status">
+          No Profile Enrolled
+        </span>
+        <button type="button" id="resetProfileBtn" class="btn btn-ghost" hidden>
+          Reset Profile
+        </button>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <nav class="mode-tabs" aria-label="Authentication Mode">
+        <button
+          type="button"
+          id="tabEnroll"
+          class="tab-btn is-active"
+          aria-pressed="true"
+        >
+          1. Enrollment Mode
+        </button>
+        <button
+          type="button"
+          id="tabVerify"
+          class="tab-btn"
+          aria-pressed="false"
+        >
+          2. Unlock / Verify Mode
+        </button>
+      </nav>
+
+      <div class="grid-layout">
+        <section class="card primary-card" aria-labelledby="activeModeHeading">
+          <section id="enrollSection" class="mode-panel" aria-labelledby="enrollHeading">
+            <div class="panel-header">
+              <h2 id="enrollHeading">Enroll Keystroke Rhythm</h2>
+              <p class="panel-desc">
+                Type your chosen passphrase <strong>3 consecutive times</strong> to build an average inter-key latency profile in <code>localStorage</code>.
+              </p>
+            </div>
+
+            <div class="enroll-progress" aria-label="Enrollment progress">
+              <div class="step-dots">
+                <span class="step-dot is-current" id="enrollDot0">1</span>
+                <span class="step-line" aria-hidden="true"></span>
+                <span class="step-dot" id="enrollDot1">2</span>
+                <span class="step-line" aria-hidden="true"></span>
+                <span class="step-dot" id="enrollDot2">3</span>
+              </div>
+              <span id="enrollStepLabel" class="step-label">Repetition 1 of 3</span>
+            </div>
+
+            <form id="enrollForm" novalidate autocomplete="off">
+              <div class="field-group">
+                <label for="enrollTargetInput">Passphrase to Enroll</label>
+                <input
+                  id="enrollTargetInput"
+                  type="text"
+                  placeholder="e.g. script wars 2026"
+                  minlength="4"
+                  required
+                  autocomplete="off"
+                  spellcheck="false"
+                >
+                <small class="field-hint">Minimum 4 characters. Locked after Repetition 1.</small>
+              </div>
+
+              <div class="field-group">
+                <label for="enrollInput">
+                  Type Passphrase (Repetition <span id="enrollRepNum">1</span>/3)
+                </label>
+                <input
+                  id="enrollInput"
+                  type="text"
+                  placeholder="Type passphrase naturally..."
+                  required
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-describedby="enrollHygieneHint"
+                >
+                <small id="enrollHygieneHint" class="field-hint">
+                  Paste disabled &bull; Key repeats ignored &bull; Backspace synced
+                </small>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="enrollSubmitBtn">
+                  Record Repetition
+                </button>
+                <button type="button" class="btn btn-secondary" id="enrollClearBtn">
+                  Clear Input
+                </button>
+              </div>
+            </form>
+
+            <output id="enrollOutput" class="feedback-box is-neutral" aria-live="polite">
+              Enter a passphrase above, then type it 3 times to capture your baseline rhythm.
+            </output>
+          </section>
+
+          <section id="verifySection" class="mode-panel" aria-labelledby="verifyHeading" hidden>
+            <div class="panel-header">
+              <h2 id="verifyHeading">Unlock / Verify Rhythm</h2>
+              <p class="panel-desc">
+                Type the enrolled passphrase. Access is granted only if both the text and your keystroke cadence match within tolerance.
+              </p>
+            </div>
+
+            <div class="controls-bar">
+              <div class="control-item">
+                <div class="control-label-row">
+                  <label for="toleranceSlider">
+                    Timing Tolerance: <strong id="toleranceValue">30%</strong>
+                  </label>
+                  <span class="threshold-tag">
+                    Min Score: <strong id="requiredScoreLabel">70%</strong>
+                  </span>
+                </div>
+                <input
+                  id="toleranceSlider"
+                  type="range"
+                  min="10"
+                  max="70"
+                  step="5"
+                  value="30"
+                >
+                <div class="slider-scale" aria-hidden="true">
+                  <span>10% (Strict)</span>
+                  <span>40% (Balanced)</span>
+                  <span>70% (Lenient)</span>
+                </div>
+              </div>
+
+              <div class="control-item mode-toggle-box">
+                <span class="toggle-title">Scoring Mode</span>
+                <label class="switch-label" for="normalizedModeToggle">
+                  <input type="checkbox" id="normalizedModeToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span id="scoringModeText">Strict Millisecond Mode</span>
+                </label>
+                <small class="field-hint">
+                  Normalized mode compares relative rhythm ratios instead of raw ms.
+                </small>
+              </div>
+            </div>
+
+            <form id="verifyForm" novalidate autocomplete="off">
+              <div class="field-group">
+                <label for="verifyInput">Enter Enrolled Passphrase</label>
+                <input
+                  id="verifyInput"
+                  type="text"
+                  placeholder="Type enrolled passphrase to unlock..."
+                  required
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-describedby="verifyHygieneHint"
+                >
+                <small id="verifyHygieneHint" class="field-hint">
+                  Live cadence bars update as you type &bull; Press Enter or click Verify
+                </small>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="verifySubmitBtn">
+                  Verify &amp; Unlock
+                </button>
+                <button type="button" class="btn btn-secondary" id="verifyClearBtn">
+                  Clear Input
+                </button>
+              </div>
+            </form>
+
+            <output id="verifyOutput" class="feedback-box is-neutral" aria-live="polite">
+              <div class="result-headline">Ready to verify</div>
+              <div class="result-detail">Type your passphrase and press Enter.</div>
+            </output>
+          </section>
+        </section>
+
+        <section class="card visual-card" aria-labelledby="cadenceHeading">
+          <div class="panel-header">
+            <h2 id="cadenceHeading">Live Visual Cadence Bar</h2>
+            <p class="panel-desc">
+              Expected baseline (ghost bar) vs. actual inter-key flight time (ms) per character transition.
+            </p>
+          </div>
+
+          <div class="legend" aria-label="Cadence bar legend">
+            <span class="legend-item"><i class="swatch swatch-expected"></i> Expected</span>
+            <span class="legend-item"><i class="swatch swatch-match"></i> Match</span>
+            <span class="legend-item"><i class="swatch swatch-close"></i> Close</span>
+            <span class="legend-item"><i class="swatch swatch-mismatch"></i> Mismatch</span>
+          </div>
+
+          <div id="cadenceBars" class="cadence-list" role="region" aria-label="Inter-key timing bars">
+            <p class="empty-state">
+              Enroll a profile or start typing to see live inter-key timing bars.
+            </p>
+          </div>
+
+          <div class="telemetry-grid" aria-label="Keystroke telemetry">
+            <div class="telemetry-cell">
+              <span class="telemetry-label">Captured Keys</span>
+              <strong id="telemetryKeys" class="telemetry-value">0</strong>
+            </div>
+            <div class="telemetry-cell">
+              <span class="telemetry-label">Intervals</span>
+              <strong id="telemetryIntervals" class="telemetry-value">0</strong>
+            </div>
+            <div class="telemetry-cell">
+              <span class="telemetry-label">Last Flight Time</span>
+              <strong id="telemetryLastDelta" class="telemetry-value">—</strong>
+            </div>
+            <div class="telemetry-cell">
+              <span class="telemetry-label">Similarity Score</span>
+              <strong id="telemetryScore" class="telemetry-value">—</strong>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card history-card" aria-labelledby="historyHeading">
+        <div class="history-header">
+          <div>
+            <h2 id="historyHeading">Attempt History</h2>
+            <p class="panel-desc">Last 5 unlock attempts with rhythm match scores and mode.</p>
+          </div>
+          <button type="button" id="clearHistoryBtn" class="btn btn-ghost" hidden>
+            Clear Log
+          </button>
+        </div>
+
+        <div id="historyContainer" class="history-list">
+          <p class="empty-state">No verification attempts recorded yet.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
